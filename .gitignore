@@ -1,0 +1,44 @@
+# ---- SECRETS  (never commit) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+token.json
+service-account*.json
+kaggle.json
+
+# ---- n8n exports that may carry credential blocks ----
+# Only the sanitized copy in workflow/ is tracked.
+*-raw-export.json
+workflow/*.local.json
+
+# ---- data: never redistribute Kaggle CSVs, never commit real leads ----
+notebooks/data/*
+!notebooks/data/README.md
+*.csv
+!notebooks/models/lead_model_coefficients.csv
+*.parquet
+*.xlsx
+
+# ---- models: pickles are executable code. Ship via HF Space, not here. ----
+notebooks/models/*.pkl
+notebooks/models/*.joblib
+src/models/*.pkl
+*.h5
+*.onnx
+
+# ---- python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# ---- editor / os ----
+.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
