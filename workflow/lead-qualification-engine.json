@@ -619,6 +619,166 @@
         1760,
         280
       ]
+    },
+    {
+      "parameters": {
+        "content": "## Lead Qualification Engine\n**EnzoLabs.AI \u2014 Portfolio Project 1**\n\nAn inbound lead is scored **twice** \u2014 once by a calibrated logistic regression model trained on 9,240 labelled leads (Kaggle: X Education), once by an LLM agent running BANT analysis (OpenRouter, Claude Haiku 4.5). The two scores are blended 60/40 toward the model, and when they **disagree by 30+ points**, the lead is routed to a human instead of averaged away silently.\n\nHot leads get an LLM-drafted outreach email (Claude Sonnet 4.6) that passes through a deterministic banned-phrase + word-count QA gate before it ever reaches a person. Everything is logged to Supabase and pushed into GoHighLevel as a Contact with full scoring rationale in custom fields.\n\n**Median time from form submission to Slack alert: ~90 seconds.**\n\nRepo: github.com/enzoreydev17/enzolabs-lead-qualification-engine\n",
+        "height": 340,
+        "width": 2440,
+        "color": 4
+      },
+      "id": "c6af0af8-888f-4b25-a61e-f130129ea6b8",
+      "name": "README - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Intake & Enrichment\nWebhook receives the raw form POST, strips unsafe characters, verifies a shared secret, and drops obvious bots via a honeypot field. The prospect's own homepage is then fetched (title/meta/H1s only \u2014 no paid enrichment vendor) to ground the LLM's opening line in something real.\n",
+        "height": 140,
+        "width": 900,
+        "color": 6
+      },
+      "id": "cfd3c059-a08b-468f-91c2-5e1a37edc088",
+      "name": "Section - Intake",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Dual Scoring\nTwo independent estimators run in parallel logic: a calibrated ML model (fast, cheap, trained on real outcomes) and an LLM BANT agent (slower, reasons over free text, explains itself). Neither is trusted alone.\n",
+        "height": 140,
+        "width": 620,
+        "color": 6
+      },
+      "id": "9fdeca72-77a0-4c48-9b13-6e2e25d1f89c",
+      "name": "Section - Dual Scoring",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "**Why the BANT prompt matters**\n\nThe agent is instructed to mark any missing field as `UNKNOWN` and penalize conservatively \u2014 never to infer a budget, title, or timeline that isn't evidenced in the input.\n\nCheck a Warm/Cold lead's `bant_breakdown` in Supabase: it should say UNKNOWN, not a fabricated number.\n",
+        "height": 220,
+        "width": 460,
+        "color": 3
+      },
+      "id": "cefb9e64-e468-45d0-a99f-40de97ec59ae",
+      "name": "Note - Anti-hallucination",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        780,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## \u2b50 Blend Scores & Gate\n**This node is the actual project.** Everything else is plumbing.\n\n- Blends ML + LLM scores **60/40 toward the model**, because it's calibrated against 9,240 labelled outcomes \u2014 the LLM has no view of the base rate.\n- When the two scores disagree by **30+ points**, that disagreement is surfaced (`models_disagree: true`, tagged `needs-human-review`) instead of averaged into a meaningless midpoint.\n- A disputed lead can never silently fall into Cold \u2014 it fails toward a human.\n\n*\"When my two scoring methods disagree, I don't average them and move on. I flag it, because a disagreement is information.\"*\n",
+        "height": 340,
+        "width": 460,
+        "color": 4
+      },
+      "id": "20e83c8f-9082-4171-a736-0ac90bc90e44",
+      "name": "Note - THE CENTREPIECE",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Routing\nHot \u2192 outreach draft + Slack + GHL. Warm \u2192 GHL only, no copy generated. Cold \u2192 logged only. The fast acknowledgement to the form fires before any of this \u2014 the visitor never waits on an LLM call.\n",
+        "height": 140,
+        "width": 300,
+        "color": 6
+      },
+      "id": "5d62c742-7925-4790-88e5-eb96d489c7b8",
+      "name": "Section - Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Outreach Generation + QA Gate\nClaude Sonnet drafts the email (Prompt #2's negative constraints: no \"game-changer\", no \"hope this finds you well\", etc). **QA Gate then re-checks it in plain JavaScript** \u2014 16 banned phrases, 25-85 words, 3-5 sentences \u2014 before anything reaches a human. The AI writes; code verifies.\n",
+        "height": 140,
+        "width": 480,
+        "color": 6
+      },
+      "id": "201fba69-bb34-46b4-973a-285791128fa6",
+      "name": "Section - Outreach QA",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "**\u26a0\ufe0f GoHighLevel custom field keys**\n\nThis location's custom fields resolve with a `contact.` prefix \u2014 e.g. `contact.blended_score`, not `blended_score`. Both GHL Upsert nodes already use the prefixed form.\n\nIf you clone this into a **different** GHL location, re-verify with:\n```\nGET /locations/{id}/customFields\n```\nbefore assuming the keys match. A mismatch fails silently \u2014 the contact is created, the custom fields just stay empty.\n",
+        "height": 260,
+        "width": 420,
+        "color": 2
+      },
+      "id": "2a48b74b-9209-4fc9-a261-3707f76c4a8b",
+      "name": "Note - GHL field keys",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2220,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 5. Alerts & Audit Log\nEvery tier \u2014 Hot, Warm, and Cold \u2014 writes a row to Supabase (`lead_scores`) regardless of outcome, so the disagreement rate and tier distribution are queryable even for leads nobody ever saw in Slack.\n",
+        "height": 140,
+        "width": 420,
+        "color": 6
+      },
+      "id": "c5061312-9819-4f84-b26c-64ebf6394ae5",
+      "name": "Section - Audit Log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2480,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "**Before activating, set:**\n\nEnvironment: `LEAD_WEBHOOK_SECRET`, `GHL_PIT_TOKEN`, `GHL_LOCATION_ID`\n\nCredentials: OpenRouter API, Postgres (Supabase \u2014 use the **Session pooler** host, not direct), Slack API\n\nReplace the placeholder URL in **ML Lead Score** with your live Hugging Face Space endpoint.\n\nAttach `SYS \u2014 Error Handler` under Settings \u2192 Error Workflow before going live.\n",
+        "height": 260,
+        "width": 640,
+        "color": 5
+      },
+      "id": "1604c41d-780a-4d50-a8d2-8815c41fe73c",
+      "name": "Note - Before You Activate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -720
+      ]
     }
   ],
   "connections": {
