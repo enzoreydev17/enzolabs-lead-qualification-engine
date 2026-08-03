@@ -22,7 +22,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// ---------------------------------------------------------------\n// 1. SANITIZE  (Manual Prompt #37 pattern)\n// Never let raw form input reach an LLM prompt unescaped.\n// ---------------------------------------------------------------\nconst SHARED_SECRET = $env.LEAD_WEBHOOK_SECRET || 'change-me';\nconst UNSAFE = /[<>{}$`]/g;\nconst clean = v => typeof v === 'string'\n  ? v.replace(UNSAFE, '').trim().slice(0, 2000) : v;\n\nconst FREE_MAIL = ['gmail.com','yahoo.com','hotmail.com','outlook.com',\n                   'icloud.com','proton.me','aol.com','live.com'];\n\nreturn $input.all().map(item => {\n  const hdr = item.json.headers || {};\n  if ((hdr['x-lead-secret'] || '') !== SHARED_SECRET) {\n    throw new Error('Unauthorized: bad or missing x-lead-secret header');\n  }\n\n  const b = item.json.body || item.json;\n\n  // honeypot: real humans never fill a hidden field\n  if (b.website_url) {\n    return { json: { spam: true, reason: 'honeypot_filled' } };\n  }\n\n  const email  = String(b.email || '').toLowerCase().trim();\n  const domain = email.includes('@') ? email.split('@')[1] : null;\n  const isBiz  = domain ? !FREE_MAIL.includes(domain) : false;\n\n  const name = clean(b.name) || '';\n  const parts = name.split(/\\s+/);\n\n  return { json: {\n    spam: false,\n    first_name: parts[0] || '',\n    last_name: parts.slice(1).join(' ') || '',\n    full_name: name,\n    email,\n    phone: clean(b.phone) || null,\n    company: clean(b.company) || (isBiz ? domain : null),\n    company_domain: isBiz ? domain : null,\n    is_business_email: isBiz,\n    message: clean(b.message) || '',\n    budget_hint: clean(b.budget) || null,\n    timeline_hint: clean(b.timeline) || null,\n    source: clean(b.source) || 'web_form',\n    received_at: new Date().toISOString(),\n  }};\n});"
+        "jsCode": "// ---------------------------------------------------------------\n// 1. SANITIZE  (Manual Prompt #37 pattern)\n// Never let raw form input reach an LLM prompt unescaped.\n// ---------------------------------------------------------------\nconst SHARED_SECRET = 'PASTE_YOUR_WEBHOOK_SECRET_HERE'; // <-- edit in n8n after import (Community Edition has no free $env/$vars UI on this host). Never commit this file after replacing the placeholder.\nconst UNSAFE = /[<>{}$`]/g;\nconst clean = v => typeof v === 'string'\n  ? v.replace(UNSAFE, '').trim().slice(0, 2000) : v;\n\nconst FREE_MAIL = ['gmail.com','yahoo.com','hotmail.com','outlook.com',\n                   'icloud.com','proton.me','aol.com','live.com'];\n\nreturn $input.all().map(item => {\n  const hdr = item.json.headers || {};\n  if ((hdr['x-lead-secret'] || '') !== SHARED_SECRET) {\n    throw new Error('Unauthorized: bad or missing x-lead-secret header');\n  }\n\n  const b = item.json.body || item.json;\n\n  // honeypot: real humans never fill a hidden field\n  if (b.website_url) {\n    return { json: { spam: true, reason: 'honeypot_filled' } };\n  }\n\n  const email  = String(b.email || '').toLowerCase().trim();\n  const domain = email.includes('@') ? email.split('@')[1] : null;\n  const isBiz  = domain ? !FREE_MAIL.includes(domain) : false;\n\n  const name = clean(b.name) || '';\n  const parts = name.split(/\\s+/);\n\n  return { json: {\n    spam: false,\n    first_name: parts[0] || '',\n    last_name: parts.slice(1).join(' ') || '',\n    full_name: name,\n    email,\n    phone: clean(b.phone) || null,\n    company: clean(b.company) || (isBiz ? domain : null),\n    company_domain: isBiz ? domain : null,\n    is_business_email: isBiz,\n    message: clean(b.message) || '',\n    budget_hint: clean(b.budget) || null,\n    timeline_hint: clean(b.timeline) || null,\n    source: clean(b.source) || 'web_form',\n    received_at: new Date().toISOString(),\n  }};\n});"
       },
       "id": "582e608a-2f88-47aa-9736-ee301b107824",
       "name": "Sanitize & Validate",
@@ -94,21 +94,14 @@
       "parameters": {
         "method": "POST",
         "url": "https://YOUR-SPACE.hf.space/predict/lead",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-api-key",
-              "value": "={{ $env.ENZO_ML_KEY }}"
-            }
-          ]
-        },
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ features: $json.features }) }}",
         "options": {
           "timeout": 15000
-        }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "id": "00a1d6ef-2d11-4c4c-9309-9d563cf5c42c",
       "name": "ML Lead Score",
@@ -334,10 +327,6 @@
         "headerParameters": {
           "parameters": [
             {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.GHL_PIT_TOKEN }}"
-            },
-            {
               "name": "Version",
               "value": "2021-07-28"
             },
@@ -353,10 +342,12 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  locationId: $env.GHL_LOCATION_ID,\n  firstName: $json.first_name,\n  lastName: $json.last_name,\n  name: $json.full_name,\n  email: $json.email,\n  phone: $json.phone,\n  companyName: $json.company,\n  source: $json.source,\n  tags: [\n    'enzolabs-ai-scored',\n    'tier-' + String($json.tier).toLowerCase(),\n    $json.models_disagree ? 'needs-human-review' : 'auto-scored'\n  ],\n  customFields: [\n    { key: 'contact.blended_score',   field_value: String($json.blended_score) },\n    { key: 'contact.ml_score',        field_value: String($json.ml_score) },\n    { key: 'contact.bant_score',      field_value: String($json.bant_score) },\n    { key: 'contact.routing_reason',  field_value: $json.routing_reason },\n    { key: 'contact.bant_budget',     field_value: ($json.bant_breakdown || {}).budget || '' },\n    { key: 'contact.bant_authority',  field_value: ($json.bant_breakdown || {}).authority || '' },\n    { key: 'contact.bant_need',       field_value: ($json.bant_breakdown || {}).need || '' },\n    { key: 'contact.bant_timeline',   field_value: ($json.bant_breakdown || {}).timeline || '' },\n    { key: 'contact.draft_subject',   field_value: $json.subject_line || '' },\n    { key: 'contact.draft_email',     field_value: $json.email_body || '' }\n  ]\n}) }}",
+        "jsonBody": "={{ JSON.stringify({\n  locationId: 'PASTE_YOUR_GHL_LOCATION_ID_HERE',  // <-- edit in n8n after import, do not commit this value\n  firstName: $json.first_name,\n  lastName: $json.last_name,\n  name: $json.full_name,\n  email: $json.email,\n  phone: $json.phone,\n  companyName: $json.company,\n  source: $json.source,\n  tags: [\n    'enzolabs-ai-scored',\n    'tier-' + String($json.tier).toLowerCase(),\n    $json.models_disagree ? 'needs-human-review' : 'auto-scored'\n  ],\n  customFields: [\n    { key: 'contact.blended_score',   field_value: String($json.blended_score) },\n    { key: 'contact.ml_score',        field_value: String($json.ml_score) },\n    { key: 'contact.bant_score',      field_value: String($json.bant_score) },\n    { key: 'contact.routing_reason',  field_value: $json.routing_reason },\n    { key: 'contact.bant_budget',     field_value: ($json.bant_breakdown || {}).budget || '' },\n    { key: 'contact.bant_authority',  field_value: ($json.bant_breakdown || {}).authority || '' },\n    { key: 'contact.bant_need',       field_value: ($json.bant_breakdown || {}).need || '' },\n    { key: 'contact.bant_timeline',   field_value: ($json.bant_breakdown || {}).timeline || '' },\n    { key: 'contact.draft_subject',   field_value: $json.subject_line || '' },\n    { key: 'contact.draft_email',     field_value: $json.email_body || '' }\n  ]\n}) }}",
         "options": {
           "timeout": 15000
-        }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "id": "823000a5-a120-4e25-b3d5-fac7a400f58c",
       "name": "GHL Upsert - Hot",
@@ -378,10 +369,6 @@
         "headerParameters": {
           "parameters": [
             {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.GHL_PIT_TOKEN }}"
-            },
-            {
               "name": "Version",
               "value": "2021-07-28"
             },
@@ -397,10 +384,12 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  locationId: $env.GHL_LOCATION_ID,\n  firstName: $json.first_name,\n  lastName: $json.last_name,\n  name: $json.full_name,\n  email: $json.email,\n  phone: $json.phone,\n  companyName: $json.company,\n  source: $json.source,\n  tags: [\n    'enzolabs-ai-scored',\n    'tier-' + String($json.tier).toLowerCase(),\n    $json.models_disagree ? 'needs-human-review' : 'auto-scored'\n  ],\n  customFields: [\n    { key: 'contact.blended_score',   field_value: String($json.blended_score) },\n    { key: 'contact.ml_score',        field_value: String($json.ml_score) },\n    { key: 'contact.bant_score',      field_value: String($json.bant_score) },\n    { key: 'contact.routing_reason',  field_value: $json.routing_reason },\n    { key: 'contact.bant_budget',     field_value: ($json.bant_breakdown || {}).budget || '' },\n    { key: 'contact.bant_authority',  field_value: ($json.bant_breakdown || {}).authority || '' },\n    { key: 'contact.bant_need',       field_value: ($json.bant_breakdown || {}).need || '' },\n    { key: 'contact.bant_timeline',   field_value: ($json.bant_breakdown || {}).timeline || '' },\n    { key: 'contact.draft_subject',   field_value: $json.subject_line || '' },\n    { key: 'contact.draft_email',     field_value: $json.email_body || '' }\n  ]\n}) }}",
+        "jsonBody": "={{ JSON.stringify({\n  locationId: 'PASTE_YOUR_GHL_LOCATION_ID_HERE',  // <-- edit in n8n after import, do not commit this value\n  firstName: $json.first_name,\n  lastName: $json.last_name,\n  name: $json.full_name,\n  email: $json.email,\n  phone: $json.phone,\n  companyName: $json.company,\n  source: $json.source,\n  tags: [\n    'enzolabs-ai-scored',\n    'tier-' + String($json.tier).toLowerCase(),\n    $json.models_disagree ? 'needs-human-review' : 'auto-scored'\n  ],\n  customFields: [\n    { key: 'contact.blended_score',   field_value: String($json.blended_score) },\n    { key: 'contact.ml_score',        field_value: String($json.ml_score) },\n    { key: 'contact.bant_score',      field_value: String($json.bant_score) },\n    { key: 'contact.routing_reason',  field_value: $json.routing_reason },\n    { key: 'contact.bant_budget',     field_value: ($json.bant_breakdown || {}).budget || '' },\n    { key: 'contact.bant_authority',  field_value: ($json.bant_breakdown || {}).authority || '' },\n    { key: 'contact.bant_need',       field_value: ($json.bant_breakdown || {}).need || '' },\n    { key: 'contact.bant_timeline',   field_value: ($json.bant_breakdown || {}).timeline || '' },\n    { key: 'contact.draft_subject',   field_value: $json.subject_line || '' },\n    { key: 'contact.draft_email',     field_value: $json.email_body || '' }\n  ]\n}) }}",
         "options": {
           "timeout": 15000
-        }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "id": "e9dbdf3d-665c-4a9e-90c6-107579d1b7ed",
       "name": "GHL Upsert - Warm",
