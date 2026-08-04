@@ -1,5 +1,5 @@
 {
-  "name": "EnzoLabs \u2014 Lead Qualification Engine v1 (OpenRouter)",
+  "name": "EnzoLabs \u2014 Lead Qualification Engine",
   "nodes": [
     {
       "parameters": {
@@ -10,106 +10,103 @@
           "rawBody": false
         }
       },
-      "id": "ee78b6eb-8ac5-4734-af19-eea7340c9e1d",
+      "id": "79d170e6-0707-4951-9da7-55faf4ed98d6",
       "name": "Lead Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        -460,
-        300
-      ],
-      "webhookId": "f6a9f57c-82a0-4cc3-bd61-0d936a1948f8"
+        0,
+        1024
+      ]
     },
     {
       "parameters": {
-        "jsCode": "// ---------------------------------------------------------------\n// 1. SANITIZE  (Manual Prompt #37 pattern)\n// Never let raw form input reach an LLM prompt unescaped.\n// ---------------------------------------------------------------\nconst SHARED_SECRET = 'PASTE_YOUR_WEBHOOK_SECRET_HERE'; // <-- edit in n8n after import (Community Edition has no free $env/$vars UI on this host). Never commit this file after replacing the placeholder.\nconst UNSAFE = /[<>{}$`]/g;\nconst clean = v => typeof v === 'string'\n  ? v.replace(UNSAFE, '').trim().slice(0, 2000) : v;\n\nconst FREE_MAIL = ['gmail.com','yahoo.com','hotmail.com','outlook.com',\n                   'icloud.com','proton.me','aol.com','live.com'];\n\nreturn $input.all().map(item => {\n  const hdr = item.json.headers || {};\n  if ((hdr['x-lead-secret'] || '') !== SHARED_SECRET) {\n    throw new Error('Unauthorized: bad or missing x-lead-secret header');\n  }\n\n  const b = item.json.body || item.json;\n\n  // honeypot: real humans never fill a hidden field\n  if (b.website_url) {\n    return { json: { spam: true, reason: 'honeypot_filled' } };\n  }\n\n  const email  = String(b.email || '').toLowerCase().trim();\n  const domain = email.includes('@') ? email.split('@')[1] : null;\n  const isBiz  = domain ? !FREE_MAIL.includes(domain) : false;\n\n  const name = clean(b.name) || '';\n  const parts = name.split(/\\s+/);\n\n  return { json: {\n    spam: false,\n    first_name: parts[0] || '',\n    last_name: parts.slice(1).join(' ') || '',\n    full_name: name,\n    email,\n    phone: clean(b.phone) || null,\n    company: clean(b.company) || (isBiz ? domain : null),\n    company_domain: isBiz ? domain : null,\n    is_business_email: isBiz,\n    message: clean(b.message) || '',\n    budget_hint: clean(b.budget) || null,\n    timeline_hint: clean(b.timeline) || null,\n    source: clean(b.source) || 'web_form',\n    received_at: new Date().toISOString(),\n  }};\n});"
+        "jsCode": "// ---------------------------------------------------------------\n// 1. SANITIZE  (Manual Prompt #37 pattern)\n// Never let raw form input reach an LLM prompt unescaped.\n// ---------------------------------------------------------------\nconst SHARED_SECRET = '5f8c68'; // <-- edit in n8n after import (Community Edition has no free $env/$vars UI on this host). Never commit this file after replacing the placeholder.\nconst UNSAFE = /[<>{}$`]/g;\nconst clean = v => typeof v === 'string'\n  ? v.replace(UNSAFE, '').trim().slice(0, 2000) : v;\n\nconst FREE_MAIL = ['gmail.com','yahoo.com','hotmail.com','outlook.com',\n                   'icloud.com','proton.me','aol.com','live.com'];\n\nreturn $input.all().map(item => {\n  const hdr = item.json.headers || {};\n  if ((hdr['x-lead-secret'] || '') !== SHARED_SECRET) {\n    throw new Error('Unauthorized: bad or missing x-lead-secret header');\n  }\n\n  const b = item.json.body || item.json;\n\n  // honeypot: real humans never fill a hidden field\n  if (b.website_url) {\n    return { json: { spam: true, reason: 'honeypot_filled' } };\n  }\n\n  const email  = String(b.email || '').toLowerCase().trim();\n  const domain = email.includes('@') ? email.split('@')[1] : null;\n  const isBiz  = domain ? !FREE_MAIL.includes(domain) : false;\n\n  const name = clean(b.name) || '';\n  const parts = name.split(/\\s+/);\n\n  return { json: {\n    spam: false,\n    first_name: parts[0] || '',\n    last_name: parts.slice(1).join(' ') || '',\n    full_name: name,\n    email,\n    phone: clean(b.phone) || null,\n    company: clean(b.company) || (isBiz ? domain : null),\n    company_domain: isBiz ? domain : null,\n    is_business_email: isBiz,\n    message: clean(b.message) || '',\n    budget_hint: clean(b.budget) || null,\n    timeline_hint: clean(b.timeline) || null,\n    source: clean(b.source) || 'web_form',\n    received_at: new Date().toISOString(),\n  }};\n});"
       },
-      "id": "582e608a-2f88-47aa-9736-ee301b107824",
+      "id": "f9fb7abc-ebbc-4cc8-9b9a-131d4bb40ddb",
       "name": "Sanitize & Validate",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -240,
-        300
-      ]
+        224,
+        1024
+      ],
+      "alwaysOutputData": true
     },
     {
       "parameters": {
         "url": "=https://{{ $json.company_domain }}",
         "options": {
-          "timeout": 8000,
+          "redirect": {
+            "redirect": {}
+          },
           "response": {
             "response": {
               "neverError": true,
-              "responseFormat": "text",
-              "outputPropertyName": "data"
+              "responseFormat": "text"
             }
           },
-          "redirect": {
-            "redirect": {
-              "followRedirects": true
-            }
-          }
+          "timeout": 8000
         }
       },
-      "id": "ad10b0b9-2dc8-4777-8165-e94abab83984",
+      "id": "6cea11e3-776e-44bf-963b-629db2d40f38",
       "name": "Enrich Company Site",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        -20,
-        300
+        448,
+        1024
       ],
       "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
-      "retryOnFail": false
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "jsCode": "// ---------------------------------------------------------------\n// 3. PARSE ENRICHMENT\n// The HTTP node above runs with alwaysOutputData + neverError, so a dead\n// domain degrades gracefully instead of killing the execution.\n// ---------------------------------------------------------------\nconst lead = $('Sanitize & Validate').first().json;\nlet html = '';\ntry { html = String($json.data || $json.body || ''); } catch (e) { html = ''; }\n\nconst grab = (re) => { const m = html.match(re); return m ? m[1].trim().slice(0, 300) : null; };\n\nconst title = grab(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);\nconst desc  = grab(/<meta[^>]+name=[\"']description[\"'][^>]+content=[\"']([^\"']+)[\"']/i)\n           || grab(/<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+name=[\"']description[\"']/i);\nconst ogDesc = grab(/<meta[^>]+property=[\"']og:description[\"'][^>]+content=[\"']([^\"']+)[\"']/i);\n\nconst h1s = [...html.matchAll(/<h1[^>]*>([\\s\\S]*?)<\\/h1>/gi)]\n  .map(m => m[1].replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim())\n  .filter(Boolean).slice(0, 3);\n\nconst enriched = (title || desc || ogDesc || h1s.length) ? {\n  site_title: title, meta_description: desc || ogDesc, headlines: h1s,\n} : null;\n\nreturn [{ json: { ...lead,\n  enrichment_data: enriched,\n  enrichment_status: enriched ? 'enriched' : 'unavailable',\n}}];"
       },
-      "id": "04b7f7ae-936a-4857-a3fa-6b322fa0ece9",
+      "id": "6c5680f0-a67a-454c-a1f1-d5277191cbb7",
       "name": "Parse Enrichment",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        200,
-        300
+        672,
+        1024
       ]
     },
     {
       "parameters": {
         "jsCode": "// ---------------------------------------------------------------\n// 4. MAP TO MODEL FEATURE SPACE\n// The model was trained on the X Education schema. Real form data has to be\n// translated into that space. Where we genuinely do not know a value we send\n// null and let the imputer handle it -- we do NOT invent a plausible value.\n// ---------------------------------------------------------------\nconst j = $json;\nconst msgLen = (j.message || '').length;\n\n// crude engagement proxies derived from what a form actually gives us\nconst timeOnSite = Math.min(msgLen * 8, 2300);   // longer message = more intent\nconst visits     = j.is_business_email ? 4 : 2;\n\nreturn [{ json: { ...j, features: {\n  'Lead Origin': j.source === 'referral' ? 'Lead Add Form' : 'Landing Page Submission',\n  'Lead Source': j.source === 'google' ? 'Google'\n               : j.source === 'referral' ? 'Reference' : 'Direct Traffic',\n  'Do Not Email': 'No',\n  'Do Not Call': 'No',\n  'TotalVisits': visits,\n  'Total Time Spent on Website': timeOnSite,\n  'Page Views Per Visit': 2.5,\n  'Country': null,\n  'Specialization': null,\n  'What is your current occupation':\n      j.is_business_email ? 'Working Professional' : null,\n  'Search': 'No',\n  'Newspaper Article': 'No',\n  'X Education Forums': 'No',\n  'Newspaper': 'No',\n  'Digital Advertisement': j.source === 'paid_ads' ? 'Yes' : 'No',\n  'Through Recommendations': j.source === 'referral' ? 'Yes' : 'No',\n  'City': null,\n  'A free copy of Mastering The Interview': 'No',\n  'time_per_visit': timeOnSite / Math.max(visits, 1),\n  'is_high_intent': timeOnSite > 800 ? 1 : 0,\n}}}];"
       },
-      "id": "ec1832da-f267-4654-ba69-fb9d3c446644",
+      "id": "881067c7-6612-47f2-a434-158d6700bd78",
       "name": "Build Model Features",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        420,
-        300
+        880,
+        1024
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://YOUR-SPACE.hf.space/predict/lead",
+        "url": "https://zurrealism17-enzolabs-ml-gateway.hf.space/predict/lead",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ features: $json.features }) }}",
         "options": {
           "timeout": 15000
-        },
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth"
+        }
       },
-      "id": "00a1d6ef-2d11-4c4c-9309-9d563cf5c42c",
+      "id": "678d865c-8564-4275-a368-ddce2f31c478",
       "name": "ML Lead Score",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        640,
-        300
+        1104,
+        1024
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -128,13 +125,13 @@
           ]
         }
       },
-      "id": "7819e404-9d79-4f1e-bba2-672385dcc75b",
+      "id": "19763dc8-972f-476c-9584-53d9ae966184",
       "name": "BANT Scoring Agent",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.4,
       "position": [
-        880,
-        300
+        1344,
+        1024
       ]
     },
     {
@@ -142,40 +139,41 @@
         "schemaType": "manual",
         "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"score\": {\n      \"type\": \"integer\",\n      \"description\": \"1-100\"\n    },\n    \"tier\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Hot\",\n        \"Warm\",\n        \"Cold\"\n      ]\n    },\n    \"bant_breakdown\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"budget\": {\n          \"type\": \"string\"\n        },\n        \"authority\": {\n          \"type\": \"string\"\n        },\n        \"need\": {\n          \"type\": \"string\"\n        },\n        \"timeline\": {\n          \"type\": \"string\"\n        }\n      },\n      \"required\": [\n        \"budget\",\n        \"authority\",\n        \"need\",\n        \"timeline\"\n      ]\n    },\n    \"personalized_opener\": {\n      \"type\": \"string\"\n    },\n    \"recommended_next_action\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"Schedule Demo\",\n        \"Nurture Sequence\",\n        \"Disqualify\"\n      ]\n    }\n  },\n  \"required\": [\n    \"score\",\n    \"tier\",\n    \"bant_breakdown\",\n    \"personalized_opener\",\n    \"recommended_next_action\"\n  ]\n}"
       },
-      "id": "19357a4c-4aa7-4cab-9985-d46d81eaf632",
+      "id": "e45ce197-3740-4132-898d-2410b6c70857",
       "name": "BANT Parser",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        1000,
-        520
+        1472,
+        1248
       ]
     },
     {
       "parameters": {
-        "jsCode": "// ---------------------------------------------------------------\n// 6. BLEND THE TWO SCORES  +  DISAGREEMENT GATE\n// This node is the intellectual centre of the project. Two independent\n// estimators. When they agree, confidence is high. When they disagree by a\n// lot, that is a signal worth surfacing to a human -- not something to\n// average away silently.\n// ---------------------------------------------------------------\nconst ml   = $('ML Lead Score').first().json;\nconst lead = $('Build Model Features').first().json;\nconst bant = $json;                     // structured output from the BANT agent\n\nconst mlScore   = Number(ml.ml_score ?? 0);          // 0-100, calibrated\nconst bantScore = Number(bant.score ?? 0);           // 0-100, LLM judgement\nconst gap       = Math.abs(mlScore - bantScore);\n\n// 60/40 toward the model: it is calibrated on 9,240 labelled outcomes,\n// the LLM is reasoning from a paragraph of text.\nconst blended = Math.round(mlScore * 0.6 + bantScore * 0.4);\n\nlet tier;\nif (blended >= 70)      tier = 'Hot';\nelse if (blended >= 40) tier = 'Warm';\nelse                    tier = 'Cold';\n\n// A large disagreement means neither number is trustworthy on its own.\nconst disagreement = gap >= 30;\nif (disagreement && tier === 'Cold') tier = 'Warm';   // fail toward human eyes\n\nconst unknowns = Object.values(bant.bant_breakdown || {})\n  .filter(v => String(v).toUpperCase().includes('UNKNOWN')).length;\n\nreturn [{ json: {\n  ...lead,\n  ml_score: mlScore,\n  ml_tier: ml.ml_tier,\n  ml_probability: ml.conversion_probability,\n  ml_drivers: ml.top_drivers,\n  bant_score: bantScore,\n  bant_tier: bant.tier,\n  bant_breakdown: bant.bant_breakdown,\n  personalized_opener: bant.personalized_opener,\n  recommended_next_action: bant.recommended_next_action,\n  blended_score: blended,\n  tier,\n  score_gap: gap,\n  models_disagree: disagreement,\n  unknown_bant_fields: unknowns,\n  routing_reason: disagreement\n    ? `Model says ${mlScore}, BANT agent says ${bantScore} (gap ${gap}) - routed for human review`\n    : `Both estimators agree within ${gap} points`,\n  scored_at: new Date().toISOString(),\n}}];"
+        "jsCode": "// ---------------------------------------------------------------\n// 6. BLEND THE TWO SCORES  +  DISAGREEMENT GATE\n// This node is the intellectual centre of the project. Two independent\n// estimators. When they agree, confidence is high. When they disagree by a\n// lot, that is a signal worth surfacing to a human -- not something to\n// average away silently.\n// ---------------------------------------------------------------\nconst ml   = $('ML Lead Score').first().json;\nconst lead = $('Build Model Features').first().json;\nconst bant = $json.output || $json;     // n8n wraps structured-output-parser results in .output // structured output from the BANT agent\n\nconst mlScore   = Number(ml.ml_score ?? 0);          // 0-100, calibrated\nconst bantScore = Number(bant.score ?? 0);           // 0-100, LLM judgement\nconst gap       = Math.abs(mlScore - bantScore);\n\n// 60/40 toward the model: it is calibrated on 9,240 labelled outcomes,\n// the LLM is reasoning from a paragraph of text.\nconst blended = Math.round(mlScore * 0.6 + bantScore * 0.4);\n\nlet tier;\nif (blended >= 75)      tier = 'Hot';\nelse if (blended >= 40) tier = 'Warm';\nelse                    tier = 'Cold';\n\n// A large disagreement means neither number is trustworthy on its own.\nconst disagreement = gap >= 30;\nif (disagreement && tier === 'Cold') tier = 'Warm';   // fail toward human eyes\n\nconst unknowns = Object.values(bant.bant_breakdown || {})\n  .filter(v => String(v).toUpperCase().includes('UNKNOWN')).length;\n\nreturn [{ json: {\n  ...lead,\n  ml_score: mlScore,\n  ml_tier: ml.ml_tier,\n  ml_probability: ml.conversion_probability,\n  ml_drivers: ml.top_drivers,\n  bant_score: bantScore,\n  bant_tier: bant.tier,\n  bant_breakdown: bant.bant_breakdown,\n  personalized_opener: bant.personalized_opener,\n  recommended_next_action: bant.recommended_next_action,\n  blended_score: blended,\n  tier,\n  score_gap: gap,\n  models_disagree: disagreement,\n  unknown_bant_fields: unknowns,\n  routing_reason: disagreement\n    ? `Model says ${mlScore}, BANT agent says ${bantScore} (gap ${gap}) - routed for human review`\n    : `Both estimators agree within ${gap} points`,\n  scored_at: new Date().toISOString(),\n}}];"
       },
-      "id": "97a6a39e-bb71-4756-8599-2e4da0f77091",
+      "id": "d4acbef7-8f64-4428-936c-b4cc4e359187",
       "name": "Blend Scores & Gate",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1120,
-        300
+        1584,
+        1024
       ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ status: 'received', tier: $json.tier, score: $json.blended_score }) }}"
+        "responseBody": "={{ JSON.stringify({ status: 'received', tier: $json.tier, score: $json.blended_score }) }}",
+        "options": {}
       },
-      "id": "c89e4b0e-7a8b-48f6-8e54-111a20ece09d",
+      "id": "96310172-2150-4d99-9567-90597785cf0f",
       "name": "Respond 200",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        1340,
-        300
+        1808,
+        1024
       ]
     },
     {
@@ -187,7 +185,7 @@
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "loose",
+                  "typeValidation": "strict",
                   "version": 2
                 },
                 "conditions": [
@@ -211,7 +209,7 @@
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "loose",
+                  "typeValidation": "strict",
                   "version": 2
                 },
                 "conditions": [
@@ -235,7 +233,7 @@
                 "options": {
                   "caseSensitive": true,
                   "leftValue": "",
-                  "typeValidation": "loose",
+                  "typeValidation": "strict",
                   "version": 2
                 },
                 "conditions": [
@@ -261,13 +259,13 @@
           "renameFallbackOutput": "Unrouted"
         }
       },
-      "id": "a408548d-0239-4562-9089-5d99aeeacb64",
+      "id": "f77b7d87-2ff1-49b0-8366-38ab87cd25d2",
       "name": "Route by Tier",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1560,
-        300
+        2032,
+        1024
       ]
     },
     {
@@ -283,13 +281,13 @@
           ]
         }
       },
-      "id": "1f112b9e-6ed0-45af-958f-eac2b57bb860",
+      "id": "9db7d9d0-a1d3-48e7-ac01-598350fd7d7b",
       "name": "Write Outreach",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.4,
       "position": [
-        1820,
-        60
+        2288,
+        784
       ]
     },
     {
@@ -297,32 +295,34 @@
         "schemaType": "manual",
         "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"subject_line\": {\n      \"type\": \"string\",\n      \"description\": \"Max 5 words, no punctuation\"\n    },\n    \"email_body\": {\n      \"type\": \"string\"\n    },\n    \"word_count\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"subject_line\",\n    \"email_body\",\n    \"word_count\"\n  ]\n}"
       },
-      "id": "eddef21f-1d2c-4bca-b2cb-5dbaf029e9e8",
+      "id": "c3f8c1aa-ad8f-4e45-b023-9ecb777a7c66",
       "name": "Outreach Parser",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        1940,
-        280
+        2400,
+        1008
       ]
     },
     {
       "parameters": {
-        "jsCode": "// ---------------------------------------------------------------\n// 8. QA GATE ON GENERATED COPY\n// Prompt #2 forbids specific phrases. Trust, then verify in code.\n// ---------------------------------------------------------------\nconst BANNED = ['game-changer','game changer','synergy','hope this finds you well',\n  'i stumbled across','circle back','touch base','reach out to you',\n  'i wanted to reach out','quick question for you','revolutionary','cutting-edge',\n  'leverage our','best-in-class','world-class'];\n\nconst lead = $('Blend Scores & Gate').first().json;\nconst body = String($json.email_body || '');\nconst subj = String($json.subject_line || '');\nconst lower = body.toLowerCase();\n\nconst violations = BANNED.filter(p => lower.includes(p));\nconst words = body.split(/\\s+/).filter(Boolean).length;\nconst sentences = body.split(/[.!?]+/).filter(s => s.trim().length > 3).length;\n\nconst passed = violations.length === 0 && words <= 85 && words >= 25\n            && sentences >= 3 && sentences <= 5 && subj.length > 0;\n\nreturn [{ json: { ...lead,\n  subject_line: subj,\n  email_body: body,\n  qa_passed: passed,\n  qa_violations: violations,\n  actual_word_count: words,\n  sentence_count: sentences,\n  qa_note: passed ? 'Copy passed automated QA'\n    : `QA FAILED -> ${violations.length ? 'banned phrases: ' + violations.join(', ') : ''} ${words > 85 ? 'too long (' + words + 'w)' : ''} ${words < 25 ? 'too short' : ''}`.trim(),\n}}];"
+        "jsCode": "// ---------------------------------------------------------------\n// 8. QA GATE ON GENERATED COPY\n// Prompt #2 forbids specific phrases. Trust, then verify in code.\n// ---------------------------------------------------------------\nconst BANNED = ['game-changer','game changer','synergy','hope this finds you well',\n  'i stumbled across','circle back','touch base','reach out to you',\n  'i wanted to reach out','quick question for you','revolutionary','cutting-edge',\n  'leverage our','best-in-class','world-class'];\n\nconst lead = $('Blend Scores & Gate').first().json;\nconst outreach = $json.output || $json;\nconst body = String(outreach.email_body || '');\nconst subj = String(outreach.subject_line || '');\nconst lower = body.toLowerCase();\n\nconst violations = BANNED.filter(p => lower.includes(p));\nconst words = body.split(/\\s+/).filter(Boolean).length;\nconst sentences = body.split(/[.!?]+/).filter(s => s.trim().length > 3).length;\n\nconst passed = violations.length === 0 && words <= 85 && words >= 25\n            && sentences >= 3 && sentences <= 5 && subj.length > 0;\n\nreturn [{ json: { ...lead,\n  subject_line: subj,\n  email_body: body,\n  qa_passed: passed,\n  qa_violations: violations,\n  actual_word_count: words,\n  sentence_count: sentences,\n  qa_note: passed ? 'Copy passed automated QA'\n    : `QA FAILED -> ${violations.length ? 'banned phrases: ' + violations.join(', ') : ''} ${words > 85 ? 'too long (' + words + 'w)' : ''} ${words < 25 ? 'too short' : ''}`.trim(),\n}}];"
       },
-      "id": "5b7833d0-f375-4fc8-9cbe-23aa86d3fc25",
+      "id": "b2f3e042-cc40-4dca-9414-8963f2dd48e7",
       "name": "QA Gate",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2060,
-        60
+        2528,
+        784
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://services.leadconnectorhq.com/contacts/upsert",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -342,20 +342,18 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  locationId: 'PASTE_YOUR_GHL_LOCATION_ID_HERE',  // <-- edit in n8n after import, do not commit this value\n  firstName: $json.first_name,\n  lastName: $json.last_name,\n  name: $json.full_name,\n  email: $json.email,\n  phone: $json.phone,\n  companyName: $json.company,\n  source: $json.source,\n  tags: [\n    'enzolabs-ai-scored',\n    'tier-' + String($json.tier).toLowerCase(),\n    $json.models_disagree ? 'needs-human-review' : 'auto-scored'\n  ],\n  customFields: [\n    { key: 'contact.blended_score',   field_value: String($json.blended_score) },\n    { key: 'contact.ml_score',        field_value: String($json.ml_score) },\n    { key: 'contact.bant_score',      field_value: String($json.bant_score) },\n    { key: 'contact.routing_reason',  field_value: $json.routing_reason },\n    { key: 'contact.bant_budget',     field_value: ($json.bant_breakdown || {}).budget || '' },\n    { key: 'contact.bant_authority',  field_value: ($json.bant_breakdown || {}).authority || '' },\n    { key: 'contact.bant_need',       field_value: ($json.bant_breakdown || {}).need || '' },\n    { key: 'contact.bant_timeline',   field_value: ($json.bant_breakdown || {}).timeline || '' },\n    { key: 'contact.draft_subject',   field_value: $json.subject_line || '' },\n    { key: 'contact.draft_email',     field_value: $json.email_body || '' }\n  ]\n}) }}",
+        "jsonBody": "={{ JSON.stringify({\n  locationId: '<location_id>',\n  firstName: $json.first_name,\n  lastName: $json.last_name,\n  name: $json.full_name,\n  email: $json.email,\n  phone: $json.phone,\n  companyName: $json.company,\n  source: $json.source,\n  tags: [\n    'enzolabs-ai-scored',\n    'tier-' + String($json.tier).toLowerCase(),\n    $json.models_disagree ? 'needs-human-review' : 'auto-scored'\n  ],\n  customFields: [\n    { key: 'contact.blended_score',   field_value: String($('QA Gate').item.json.blended_score) },\n    { key: 'contact.ml_score',        field_value: String($('QA Gate').item.json.ml_score) },\n    { key: 'contact.bant_score',      field_value: String($('QA Gate').item.json.bant_score) },\n    { key: 'contact.routing_reason',  field_value: $('QA Gate').item.json.routing_reason },\n    { key: 'contact.bant_budget',     field_value: ($('QA Gate').item.json.bant_breakdown || {}).budget || '' },\n    { key: 'contact.bant_authority',  field_value: ($('QA Gate').item.json.bant_breakdown || {}).authority || '' },\n    { key: 'contact.bant_need',       field_value: ($('QA Gate').item.json.bant_breakdown || {}).need || '' },\n    { key: 'contact.bant_timeline',   field_value: ($('QA Gate').item.json.bant_breakdown || {}).timeline || '' },\n    { key: 'contact.draft_subject',   field_value: $('QA Gate').item.json.subject_line || '' },\n    { key: 'contact.draft_email',     field_value: $('QA Gate').item.json.email_body || '' }\n  ]\n}) }}",
         "options": {
           "timeout": 15000
-        },
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth"
+        }
       },
-      "id": "823000a5-a120-4e25-b3d5-fac7a400f58c",
+      "id": "dacf2239-80ca-460a-a05b-5003e87ba0ca",
       "name": "GHL Upsert - Hot",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2280,
-        60
+        2752,
+        784
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -365,6 +363,8 @@
       "parameters": {
         "method": "POST",
         "url": "https://services.leadconnectorhq.com/contacts/upsert",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -384,20 +384,18 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  locationId: 'PASTE_YOUR_GHL_LOCATION_ID_HERE',  // <-- edit in n8n after import, do not commit this value\n  firstName: $json.first_name,\n  lastName: $json.last_name,\n  name: $json.full_name,\n  email: $json.email,\n  phone: $json.phone,\n  companyName: $json.company,\n  source: $json.source,\n  tags: [\n    'enzolabs-ai-scored',\n    'tier-' + String($json.tier).toLowerCase(),\n    $json.models_disagree ? 'needs-human-review' : 'auto-scored'\n  ],\n  customFields: [\n    { key: 'contact.blended_score',   field_value: String($json.blended_score) },\n    { key: 'contact.ml_score',        field_value: String($json.ml_score) },\n    { key: 'contact.bant_score',      field_value: String($json.bant_score) },\n    { key: 'contact.routing_reason',  field_value: $json.routing_reason },\n    { key: 'contact.bant_budget',     field_value: ($json.bant_breakdown || {}).budget || '' },\n    { key: 'contact.bant_authority',  field_value: ($json.bant_breakdown || {}).authority || '' },\n    { key: 'contact.bant_need',       field_value: ($json.bant_breakdown || {}).need || '' },\n    { key: 'contact.bant_timeline',   field_value: ($json.bant_breakdown || {}).timeline || '' },\n    { key: 'contact.draft_subject',   field_value: $json.subject_line || '' },\n    { key: 'contact.draft_email',     field_value: $json.email_body || '' }\n  ]\n}) }}",
+        "jsonBody": "={{ JSON.stringify({\n  locationId: '<location_id>',  // <-- edit in n8n after import, do not commit this value\n  firstName: $json.first_name,\n  lastName: $json.last_name,\n  name: $json.full_name,\n  email: $json.email,\n  phone: $json.phone,\n  companyName: $json.company,\n  source: $json.source,\n  tags: [\n    'enzolabs-ai-scored',\n    'tier-' + String($json.tier).toLowerCase(),\n    $json.models_disagree ? 'needs-human-review' : 'auto-scored'\n  ],\n  customFields: [\n    { key: 'contact.blended_score',   field_value: String($json.blended_score) },\n    { key: 'contact.ml_score',        field_value: String($json.ml_score) },\n    { key: 'contact.bant_score',      field_value: String($json.bant_score) },\n    { key: 'contact.routing_reason',  field_value: $json.routing_reason },\n    { key: 'contact.bant_budget',     field_value: ($json.bant_breakdown || {}).budget || '' },\n    { key: 'contact.bant_authority',  field_value: ($json.bant_breakdown || {}).authority || '' },\n    { key: 'contact.bant_need',       field_value: ($json.bant_breakdown || {}).need || '' },\n    { key: 'contact.bant_timeline',   field_value: ($json.bant_breakdown || {}).timeline || '' },\n    { key: 'contact.draft_subject',   field_value: $json.subject_line || '' },\n    { key: 'contact.draft_email',     field_value: $json.email_body || '' }\n  ]\n}) }}",
         "options": {
           "timeout": 15000
-        },
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth"
+        }
       },
-      "id": "e9dbdf3d-665c-4a9e-90c6-107579d1b7ed",
+      "id": "b0e1dc09-26ed-4a15-b84a-4063dd9250bc",
       "name": "GHL Upsert - Warm",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1820,
-        300
+        2288,
+        1024
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -405,11 +403,10 @@
     },
     {
       "parameters": {
-        "authentication": "accessToken",
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "value": "#hot-leads",
+          "value": "#hot_leads",
           "mode": "name"
         },
         "text": "=:fire: *HOT LEAD* \u2014 {{ $('QA Gate').item.json.full_name }} @ {{ $('QA Gate').item.json.company || 'unknown company' }}\n*Blended {{ $('QA Gate').item.json.blended_score }}/100*  (model {{ $('QA Gate').item.json.ml_score }} \u00b7 BANT {{ $('QA Gate').item.json.bant_score }})\n{{ $('QA Gate').item.json.routing_reason }}\n\n*Budget:* {{ ($('QA Gate').item.json.bant_breakdown || {}).budget }}\n*Authority:* {{ ($('QA Gate').item.json.bant_breakdown || {}).authority }}\n*Need:* {{ ($('QA Gate').item.json.bant_breakdown || {}).need }}\n*Timeline:* {{ ($('QA Gate').item.json.bant_breakdown || {}).timeline }}\n\n*Draft subject:* {{ $('QA Gate').item.json.subject_line }}\n> {{ $('QA Gate').item.json.email_body }}\n\nQA: {{ $('QA Gate').item.json.qa_passed ? ':white_check_mark: passed' : ':warning: ' + $('QA Gate').item.json.qa_note }}",
@@ -417,159 +414,66 @@
           "includeLinkToWorkflow": false
         }
       },
-      "id": "92c9acb7-6439-4426-9eea-f21e102a58c3",
+      "id": "add0a049-d40a-45e1-b195-844104373848",
       "name": "Slack Hot Alert",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        2500,
-        60
+        2960,
+        784
       ]
     },
     {
       "parameters": {
-        "operation": "insert",
-        "schema": {
-          "__rl": true,
-          "value": "public",
-          "mode": "list"
-        },
-        "table": {
-          "__rl": true,
-          "value": "lead_scores",
-          "mode": "list"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "received_at": "={{ $json.received_at }}",
-            "full_name": "={{ $json.full_name }}",
-            "email": "={{ $json.email }}",
-            "company": "={{ $json.company }}",
-            "source": "={{ $json.source }}",
-            "tier": "={{ $json.tier }}",
-            "blended_score": "={{ $json.blended_score }}",
-            "ml_score": "={{ $json.ml_score }}",
-            "bant_score": "={{ $json.bant_score }}",
-            "score_gap": "={{ $json.score_gap }}",
-            "models_disagree": "={{ $json.models_disagree }}",
-            "unknown_bant_fields": "={{ $json.unknown_bant_fields }}",
-            "routing_reason": "={{ $json.routing_reason }}",
-            "enrichment_status": "={{ $json.enrichment_status }}",
-            "qa_passed": "={{ $json.qa_passed ?? null }}",
-            "ml_drivers": "={{ JSON.stringify($json.ml_drivers) }}",
-            "bant_breakdown": "={{ JSON.stringify($json.bant_breakdown) }}"
-          },
-          "matchingColumns": [],
-          "schema": []
-        },
-        "options": {}
+        "operation": "executeQuery",
+        "query": "INSERT INTO lead_scores (\n  received_at, full_name, email, company, source, tier, blended_score,\n  ml_score, bant_score, score_gap, models_disagree, unknown_bant_fields,\n  routing_reason, enrichment_status, qa_passed, ml_drivers, bant_breakdown\n) VALUES (\n  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb\n)",
+        "options": {
+          "queryReplacement": "={{ [   $('QA Gate').item.json.received_at,   $('QA Gate').item.json.full_name,   $('QA Gate').item.json.email,   $('QA Gate').item.json.company,   $('QA Gate').item.json.source,   $('QA Gate').item.json.tier,   $('QA Gate').item.json.blended_score,   $('QA Gate').item.json.ml_score,   $('QA Gate').item.json.bant_score,   $('QA Gate').item.json.score_gap,   $('QA Gate').item.json.models_disagree,   $('QA Gate').item.json.unknown_bant_fields,   $('QA Gate').item.json.routing_reason,   $('QA Gate').item.json.enrichment_status,   $('QA Gate').item.json.qa_passed ?? null,   JSON.stringify($('QA Gate').item.json.ml_drivers ?? []),   JSON.stringify($('QA Gate').item.json.bant_breakdown ?? {}) ] }}"
+        }
       },
-      "id": "80ace6e2-03c8-4d54-ab88-0755581b2a01",
+      "id": "2ead696e-51fa-4078-944e-cc57d6fd09fc",
       "name": "Log Hot",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        2720,
-        60
+        3184,
+        784
       ],
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "operation": "insert",
-        "schema": {
-          "__rl": true,
-          "value": "public",
-          "mode": "list"
-        },
-        "table": {
-          "__rl": true,
-          "value": "lead_scores",
-          "mode": "list"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "received_at": "={{ $json.received_at }}",
-            "full_name": "={{ $json.full_name }}",
-            "email": "={{ $json.email }}",
-            "company": "={{ $json.company }}",
-            "source": "={{ $json.source }}",
-            "tier": "={{ $json.tier }}",
-            "blended_score": "={{ $json.blended_score }}",
-            "ml_score": "={{ $json.ml_score }}",
-            "bant_score": "={{ $json.bant_score }}",
-            "score_gap": "={{ $json.score_gap }}",
-            "models_disagree": "={{ $json.models_disagree }}",
-            "unknown_bant_fields": "={{ $json.unknown_bant_fields }}",
-            "routing_reason": "={{ $json.routing_reason }}",
-            "enrichment_status": "={{ $json.enrichment_status }}",
-            "qa_passed": "={{ $json.qa_passed ?? null }}",
-            "ml_drivers": "={{ JSON.stringify($json.ml_drivers) }}",
-            "bant_breakdown": "={{ JSON.stringify($json.bant_breakdown) }}"
-          },
-          "matchingColumns": [],
-          "schema": []
-        },
-        "options": {}
+        "operation": "executeQuery",
+        "query": "INSERT INTO lead_scores (\n  received_at, full_name, email, company, source, tier, blended_score,\n  ml_score, bant_score, score_gap, models_disagree, unknown_bant_fields,\n  routing_reason, enrichment_status, qa_passed, ml_drivers, bant_breakdown\n) VALUES (\n  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb\n)",
+        "options": {
+          "queryReplacement": "={{ [   $('Blend Scores & Gate').item.json.received_at,   $('Blend Scores & Gate').item.json.full_name,   $('Blend Scores & Gate').item.json.email,   $('Blend Scores & Gate').item.json.company,   $('Blend Scores & Gate').item.json.source,   $('Blend Scores & Gate').item.json.tier,   $('Blend Scores & Gate').item.json.blended_score,   $('Blend Scores & Gate').item.json.ml_score,   $('Blend Scores & Gate').item.json.bant_score,   $('Blend Scores & Gate').item.json.score_gap,   $('Blend Scores & Gate').item.json.models_disagree,   $('Blend Scores & Gate').item.json.unknown_bant_fields,   $('Blend Scores & Gate').item.json.routing_reason,   $('Blend Scores & Gate').item.json.enrichment_status,   $('Blend Scores & Gate').item.json.qa_passed ?? null,   JSON.stringify($('Blend Scores & Gate').item.json.ml_drivers ?? []),   JSON.stringify($('Blend Scores & Gate').item.json.bant_breakdown ?? {}) ] }}"
+        }
       },
-      "id": "330abc26-0192-4816-9c78-b207110e0613",
+      "id": "feef757e-20e2-40c3-8680-ebd4097fb0a8",
       "name": "Log Warm",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        2060,
-        300
+        2528,
+        1024
       ],
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "operation": "insert",
-        "schema": {
-          "__rl": true,
-          "value": "public",
-          "mode": "list"
-        },
-        "table": {
-          "__rl": true,
-          "value": "lead_scores",
-          "mode": "list"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "received_at": "={{ $json.received_at }}",
-            "full_name": "={{ $json.full_name }}",
-            "email": "={{ $json.email }}",
-            "company": "={{ $json.company }}",
-            "source": "={{ $json.source }}",
-            "tier": "={{ $json.tier }}",
-            "blended_score": "={{ $json.blended_score }}",
-            "ml_score": "={{ $json.ml_score }}",
-            "bant_score": "={{ $json.bant_score }}",
-            "score_gap": "={{ $json.score_gap }}",
-            "models_disagree": "={{ $json.models_disagree }}",
-            "unknown_bant_fields": "={{ $json.unknown_bant_fields }}",
-            "routing_reason": "={{ $json.routing_reason }}",
-            "enrichment_status": "={{ $json.enrichment_status }}",
-            "qa_passed": "={{ $json.qa_passed ?? null }}",
-            "ml_drivers": "={{ JSON.stringify($json.ml_drivers) }}",
-            "bant_breakdown": "={{ JSON.stringify($json.bant_breakdown) }}"
-          },
-          "matchingColumns": [],
-          "schema": []
-        },
-        "options": {}
+        "operation": "executeQuery",
+        "query": "INSERT INTO lead_scores (\n  received_at, full_name, email, company, source, tier, blended_score,\n  ml_score, bant_score, score_gap, models_disagree, unknown_bant_fields,\n  routing_reason, enrichment_status, qa_passed, ml_drivers, bant_breakdown\n) VALUES (\n  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::jsonb\n)",
+        "options": {
+          "queryReplacement": "={{ [   $('Blend Scores & Gate').item.json.received_at,   $('Blend Scores & Gate').item.json.full_name,   $('Blend Scores & Gate').item.json.email,   $('Blend Scores & Gate').item.json.company,   $('Blend Scores & Gate').item.json.source,   $('Blend Scores & Gate').item.json.tier,   $('Blend Scores & Gate').item.json.blended_score,   $('Blend Scores & Gate').item.json.ml_score,   $('Blend Scores & Gate').item.json.bant_score,   $('Blend Scores & Gate').item.json.score_gap,   $('Blend Scores & Gate').item.json.models_disagree,   $('Blend Scores & Gate').item.json.unknown_bant_fields,   $('Blend Scores & Gate').item.json.routing_reason,   $('Blend Scores & Gate').item.json.enrichment_status,   $('Blend Scores & Gate').item.json.qa_passed ?? null,   JSON.stringify($('Blend Scores & Gate').item.json.ml_drivers ?? []),   JSON.stringify($('Blend Scores & Gate').item.json.bant_breakdown ?? {}) ] }}"
+        }
       },
-      "id": "6ea983b9-ea68-4257-952e-252d91b3f598",
+      "id": "a6c1edf5-f56a-4b40-97f6-077d76d349d1",
       "name": "Log Cold",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1820,
-        540
+        2288,
+        1264
       ],
       "onError": "continueRegularOutput"
     },
@@ -577,36 +481,36 @@
       "parameters": {
         "model": "anthropic/claude-haiku-4.5",
         "options": {
-          "temperature": 0,
           "maxTokens": 1024,
-          "responseFormat": "json_object"
+          "responseFormat": "json_object",
+          "temperature": 0
         }
       },
-      "id": "d5269115-2752-42ac-bf7b-685e21f80877",
+      "id": "3ef90f49-11f9-4a95-8cf3-dce4e806f8f6",
       "name": "OpenRouter (BANT)",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
-        820,
-        520
+        1280,
+        1248
       ]
     },
     {
       "parameters": {
         "model": "anthropic/claude-sonnet-4.6",
         "options": {
-          "temperature": 0.6,
           "maxTokens": 1024,
-          "responseFormat": "json_object"
+          "responseFormat": "json_object",
+          "temperature": 0.6
         }
       },
-      "id": "5a6dd6de-14aa-45ee-af8f-09609006ac5d",
+      "id": "c9bb2488-2403-417f-be51-13ab22a921b3",
       "name": "OpenRouter (Copy)",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
-        1760,
-        280
+        2224,
+        1008
       ]
     },
     {
@@ -616,13 +520,13 @@
         "width": 2440,
         "color": 4
       },
-      "id": "c6af0af8-888f-4b25-a61e-f130129ea6b8",
+      "id": "b0e98ddd-0b17-4dd2-9b79-3bdfcca8b82c",
       "name": "README - Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -460,
-        -420
+        0,
+        304
       ]
     },
     {
@@ -632,13 +536,13 @@
         "width": 900,
         "color": 6
       },
-      "id": "cfd3c059-a08b-468f-91c2-5e1a37edc088",
+      "id": "bbfb2747-8907-4cf7-82b3-dba1eaaa77a6",
       "name": "Section - Intake",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -460,
-        140
+        0,
+        864
       ]
     },
     {
@@ -648,13 +552,13 @@
         "width": 620,
         "color": 6
       },
-      "id": "9fdeca72-77a0-4c48-9b13-6e2e25d1f89c",
+      "id": "daca6880-1c2f-4031-a894-3a80c95d5a9a",
       "name": "Section - Dual Scoring",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        600,
-        140
+        1072,
+        864
       ]
     },
     {
@@ -664,13 +568,13 @@
         "width": 460,
         "color": 3
       },
-      "id": "cefb9e64-e468-45d0-a99f-40de97ec59ae",
+      "id": "443a8882-7d6f-4b91-82f3-2955ab3b75bc",
       "name": "Note - Anti-hallucination",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        780,
-        700
+        1248,
+        1424
       ]
     },
     {
@@ -680,13 +584,13 @@
         "width": 460,
         "color": 4
       },
-      "id": "20e83c8f-9082-4171-a736-0ac90bc90e44",
+      "id": "ea04529c-1ff0-4a3d-a5aa-63fc4afaf93d",
       "name": "Note - THE CENTREPIECE",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1040,
-        -60
+        1504,
+        672
       ]
     },
     {
@@ -696,13 +600,13 @@
         "width": 300,
         "color": 6
       },
-      "id": "5d62c742-7925-4790-88e5-eb96d489c7b8",
+      "id": "1a6bd9c4-ee9a-40f2-ad79-e5cffa0bbbf6",
       "name": "Section - Routing",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1500,
-        140
+        1968,
+        864
       ]
     },
     {
@@ -712,13 +616,13 @@
         "width": 480,
         "color": 6
       },
-      "id": "201fba69-bb34-46b4-973a-285791128fa6",
+      "id": "cd57bde8-397c-4a58-8657-6cfb53871cfb",
       "name": "Section - Outreach QA",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1780,
-        -140
+        2240,
+        592
       ]
     },
     {
@@ -728,13 +632,13 @@
         "width": 420,
         "color": 2
       },
-      "id": "2a48b74b-9209-4fc9-a261-3707f76c4a8b",
+      "id": "d2985181-2f86-44d4-9921-b25840cd7405",
       "name": "Note - GHL field keys",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2220,
-        240
+        2704,
+        960
       ]
     },
     {
@@ -744,13 +648,13 @@
         "width": 420,
         "color": 6
       },
-      "id": "c5061312-9819-4f84-b26c-64ebf6394ae5",
+      "id": "fa17e063-e0b8-4462-b8ff-c777692aa3c8",
       "name": "Section - Audit Log",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2480,
-        240
+        3136,
+        944
       ]
     },
     {
@@ -760,16 +664,17 @@
         "width": 640,
         "color": 5
       },
-      "id": "1604c41d-780a-4d50-a8d2-8815c41fe73c",
+      "id": "3f4bf983-56fd-4ac5-8479-35d0881d5be5",
       "name": "Note - Before You Activate",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -460,
-        -720
+        0,
+        0
       ]
     }
   ],
+  "pinData": {},
   "connections": {
     "Lead Webhook": {
       "main": [
@@ -1005,9 +910,9 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "saveManualExecutions": true,
-    "callerPolicy": "workflowsFromSameOwner"
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "errorWorkflow": "cEJmElco1X3edsEb"
   },
-  "pinData": {},
   "tags": []
 }
