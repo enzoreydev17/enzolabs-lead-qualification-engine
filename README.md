@@ -70,5 +70,5 @@ flowchart TD
 `n8n` `scikit-learn` `FastAPI` `OpenRouter (Claude Haiku 4.5 / Sonnet 4.6)` `GoHighLevel` `Supabase (Postgres)` `Slack`
 
 - **GitHub:** [github.com/enzoreydev17/enzolabs-lead-qualification-engine](https://github.com/enzoreydev17/enzolabs-lead-qualification-engine)
-- **Loom walkthrough:** _add link once recorded_
-- **Live dashboard:** _add link once shared_
+- **Loom walkthrough:** coming soon..
+- **Live dashboard:** coming soon..
